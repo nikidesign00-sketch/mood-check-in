@@ -783,73 +783,77 @@ body { overscroll-behavior-x: none; }
 
 [data-lens].press-face {box-shadow:0 6px 11px -3px rgb(0 0 0 / 22%)!important;}
 
-/* Apply moves the entire controls plane past the viewer. */
+/* Apply: the near plane clears first. Keep the distant text out of focus
+   until the exposure ends, then let the foreground settle into place. */
+.factor-flight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .sheet-layer[data-through] {
-    --pass-time: 465ms;
-    --travel: cubic-bezier(.44,.03,.65,.49);
-  }
   .sheet-layer[data-through] .entry-wash {
     -webkit-mask-image: none;
     mask-image: none;
-    animation: veil-dissolve var(--pass-time) both;
+    animation: veil-dissolve 530ms both;
   }
-  .sheet-layer[data-through] .mood-sheet {
-    animation: pass-through var(--pass-time) var(--travel) both;
-  }
-  .sheet-layer[data-through] .sheet-body {
-    transform: none;
+  .sheet-layer[data-through] .sheet-body,
+  .sheet-layer[data-through] .factor-flight {
     transition: none;
-    animation: pass-opacity var(--pass-time) linear both;
+    animation: rush 214ms both, sharpen-out 115ms both;
+  }
+  .sheet-layer[data-through] .factor-flight {
+    filter: blur(.8px);
+    animation-name: rush, streaks;
+    animation-duration: 214ms, 214ms;
   }
   .sheet-layer[data-through] :is(.sheet-header,.sheet-apply) {
     transition: none;
-    animation: pass-edge 174ms ease-out both;
+    animation: exit-edge 145ms cubic-bezier(.44,0,.92,.44) both;
   }
-  /* Compress before blur, then expand along the same axis. This produces a
-     directional streak without rotating the artwork or copying the canvases. */
-  .sheet-layer[data-through] .factor-slot {
-    animation: radial-shutter var(--pass-time) linear both;
-  }
-  .sheet-layer[data-through] .factor-choice {
-    animation: shutter-content var(--pass-time) linear both;
-  }
+  .sheet-layer[data-through] .sheet-header { transform-origin: 50% 360px; }
+  .sheet-layer[data-through] .sheet-apply { transform-origin: 50% -350px; }
   .screen:has(.sheet-layer[data-through]) .check-in-content {
-    transition: transform 450ms cubic-bezier(.21,.76,.25,1), filter 255ms 175ms cubic-bezier(.42,0,.24,1);
+    transition: none;
+    animation: focus-return 530ms both;
   }
   .screen:has(.sheet-layer[data-through]) .check-in-content :is(.app-bar, .save-button) {
-    transition: opacity 230ms 180ms ease-out;
+    transition: none;
+    animation: actions-return 288ms 228ms both;
   }
 }
-@keyframes pass-through {
-  from { transform: scale(1); }
-  to { transform: scale(2.12); }
+/* Wind up for two frames, release through the centre, then coast out. */
+@keyframes rush {
+  0% { transform: scale(1); animation-timing-function: ease-out; }
+  13% { transform: scale(.958); animation-timing-function: cubic-bezier(.36,.012,.67,.47); }
+  100% { transform: scale(3.45); }
+}
+@keyframes sharpen-out {
+  0%, 27% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes streaks {
+  0%, 13% { opacity: 0; }
+  42% { opacity: .89; }
+  65% { opacity: .55; }
+  100% { opacity: 0; }
+}
+@keyframes exit-edge {
+  from { opacity: 1; transform: scale(1); filter: blur(0); }
+  to { opacity: 0; transform: scale(1.33); filter: blur(9px); }
 }
 @keyframes veil-dissolve {
-  0% { opacity: 1; transform: scale(1); }
-  24% { opacity: .93; }
-  85%,100% { opacity: 0; transform: scale(1.62); }
+  0%, 28% { opacity: 1; transform: scale(1); }
+  86%, 100% { opacity: 0; transform: scale(1.45); }
 }
-@keyframes pass-opacity {
-  0%,12% { opacity: 1; }
-  34% { opacity: .9; }
-  53% { opacity: .62; }
-  74% { opacity: .2; }
-  96%,100% { opacity: 0; }
+@keyframes focus-return {
+  0% { transform: translateY(-3px) scale(.988); filter: blur(6px); }
+  37% { transform: translateY(-3px) scale(.975); filter: blur(8px); animation-timing-function: cubic-bezier(.35,.03,.35,1); }
+  82% { transform: translateY(.5px) scale(1.008); filter: blur(0); }
+  100% { transform: none; filter: blur(0); }
 }
-@keyframes pass-edge {
-  from { opacity: 1; filter: blur(0); }
-  to { opacity: 0; filter: blur(6px); }
-}
-@keyframes radial-shutter {
-  0%,12% { transform: rotate(var(--ray)) scaleX(1); filter: blur(0); }
-  35% { transform: rotate(var(--ray)) scaleX(1.55); filter: blur(.75px); }
-  60% { transform: rotate(var(--ray)) scaleX(2.6); filter: blur(2px); }
-  100% { transform: rotate(var(--ray)) scaleX(3.6); filter: blur(5px); }
-}
-@keyframes shutter-content {
-  0%,12% { transform: scaleX(1) rotate(calc(-1 * var(--ray))); }
-  35% { transform: scaleX(.65) rotate(calc(-1 * var(--ray))); }
-  60% { transform: scaleX(.4) rotate(calc(-1 * var(--ray))); }
-  100% { transform: scaleX(.29) rotate(calc(-1 * var(--ray))); }
+@keyframes actions-return {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

@@ -252,10 +252,7 @@
     const caption = document.createElement("span");
     caption.textContent = name;
     label.append(control, mark, caption);
-    const slot = document.createElement("div");
-    slot.className = "factor-slot";
-    slot.append(label);
-    factorOptions.append(slot);
+    factorOptions.append(label);
   }
   window.moodGlass.registerFactors(factorOptions);
 
@@ -271,9 +268,6 @@
       return { option, x, y };
     });
     for (const { option, x, y } of positions) {
-      // The shutter direction follows the ray from the centre of the grid.
-      const angle = Math.atan2(y * grid.height, x * grid.width);
-      option.style.setProperty("--ray", angle + "rad");
       option.style.setProperty("--factor-entry-x", `${x * travelX}px`);
       option.style.setProperty("--factor-entry-y", `${y * travelY + 9}px`);
       option.style.setProperty("--factor-entry-delay", `${Math.round(Math.hypot(x, y) * 64 + x * 9)}ms`);
@@ -281,7 +275,9 @@
   }
 
   const veil = layer.querySelector(".entry-wash");
+  const flight = window.createFactorFlight(layer, factorOptions);
   function openSheet(name, trigger) {
+    flight.stop();
     layer.removeAttribute("data-through");
     window.moodGlass.reset();
     window.moodEmotions?.stop();
@@ -321,11 +317,13 @@
     applyTimer = undefined;
     apply.removeAttribute("data-confirming");
     apply.removeAttribute("aria-disabled");
+    if (through && !reduceMotion.matches) flight.play();
     layer.inert = true;
     screen.removeAttribute("data-entry-open");
     screen.removeAttribute("data-entry-content");
     const retire = () => {
       if (layer.inert) {
+        flight.stop();
         layer.hidden = true;
         layer.removeAttribute("data-through");
       }
@@ -424,7 +422,8 @@
     apply.setAttribute("data-confirming", "");
     apply.setAttribute("aria-disabled", "true");
     window.moodGlass.pulseApply();
-    applyTimer = setTimeout(finish, form === panels.influences ? 125 : 200);
+    if (form === panels.influences) return finish();
+    applyTimer = setTimeout(finish, 200);
   }
   for (const panel of Object.values(panels)) panel.addEventListener("submit", confirmSheet);
   apply.addEventListener("pointerdown", event => {

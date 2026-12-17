@@ -88,3 +88,116 @@ window.createEntryWash = function createEntryWash(veil, motionPreference) {
     },
   };
 };
+
+// Render just the short exposure of the moving plane. The interactive grid
+// stays native and the underlying character continues animating independently.
+window.createFactorFlight = function (layer, grid) {
+  const film = document.createElement('canvas');
+  film.className = 'factor-flight';
+  film.setAttribute('aria-hidden', 'true');
+  film.hidden = true;
+  layer.append(film);
+  const plate = document.createElement('canvas');
+  const paint = plate.getContext('2d');
+  const out = film.getContext('2d');
+  const ratio = Math.min(devicePixelRatio || 1, 1.5);
+
+  function artwork(id, x, y, size, weight = 1.5) {
+    paint.save();
+    paint.translate(x, y);
+    paint.scale(size / 24, size / 24);
+    paint.strokeStyle = '#fff';
+    paint.lineWidth = weight;
+    paint.lineJoin = paint.lineCap = 'round';
+    for (const shape of document.querySelectorAll('#solar-' + id + ' :is(path,circle)')) {
+      if (shape.tagName === 'circle') {
+        paint.beginPath();
+        paint.arc(+shape.getAttribute('cx'), +shape.getAttribute('cy'), +shape.getAttribute('r'), 0, 2 * Math.PI);
+        paint.stroke();
+      } else {
+        paint.stroke(new Path2D(shape.getAttribute('d')));
+      }
+    }
+    paint.restore();
+  }
+
+  function glass(host, rect, fallback) {
+    const canvas = host.querySelector('canvas');
+    if (canvas && host.hasAttribute('data-lens')) {
+      const r = rect(canvas);
+      paint.drawImage(canvas, r.x, r.y, r.w, r.h);
+    } else {
+      const r = rect(host);
+      paint.fillStyle = fallback;
+      paint.beginPath();
+      paint.arc(r.x + r.w/2, r.y + r.h/2, r.w/2, 0, 2 * Math.PI);
+      paint.fill();
+    }
+  }
+
+  function expose() {
+    const box = layer.getBoundingClientRect();
+    const scale = layer.offsetWidth / box.width;
+    const rect = element => {
+      const r = element.getBoundingClientRect();
+      return { x: (r.left - box.left) * scale, y: (r.top - box.top) * scale,
+        w: r.width * scale, h: r.height * scale };
+    };
+    const width = layer.offsetWidth, height = layer.offsetHeight;
+    if (!out || !paint || !width || !height) return false;
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    if (film.width !== w || film.height !== h) {
+      film.width = plate.width = w;
+      film.height = plate.height = h;
+    }
+    paint.setTransform(ratio, 0, 0, ratio, 0, 0);
+    paint.clearRect(0, 0, width, height);
+    const style = getComputedStyle(grid.querySelector('.factor-choice'));
+    paint.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    paint.letterSpacing = style.letterSpacing;
+    paint.textAlign = 'center';
+    paint.textBaseline = 'middle';
+    for (const item of grid.querySelectorAll('.factor-choice')) {
+      const input = item.querySelector('input');
+      const badge = item.querySelector('.factor-badge');
+      const mark = rect(item.querySelector('.factor-mark'));
+      glass(item.querySelector('.factor-lens'), rect, input.checked ? '#ffffff40' : '#ffffff19');
+      artwork(input.value, mark.x + 12, mark.y + 12, 24);
+      if (input.checked) {
+        glass(badge, rect, style.getPropertyValue('--badge-color'));
+        const r = rect(badge);
+        artwork('selected', r.x + 2.5, r.y + 2.5, 13, 2.45);
+      }
+      const label = item.lastElementChild, r = rect(label);
+      paint.fillStyle = '#fff';
+      paint.fillText(label.textContent, r.x + r.w/2, r.y + r.h/2 + .5);
+    }
+    return true;
+  }
+
+  // One geometric series of 27 exposure samples around the optical centre.
+  // Three separable passes replace 27 full-size draws. Once composited, the
+  // streaks scale with their distance from the centre without a JS frame loop.
+  function integrate(source, target, step) {
+    const { width: w, height: h } = source;
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    target.clearRect(0, 0, w, h);
+    target.globalCompositeOperation = "lighter";
+    target.globalAlpha = 1 / 3;
+    for (let i = -1; i <= 1; i++) {
+      const z = Math.exp(step * i);
+      target.drawImage(source, (1-z)*w/2, (1-z)*h/2, w*z, h*z);
+    }
+    target.globalAlpha = 1;
+    target.globalCompositeOperation = "source-over";
+  }
+
+  function play() {
+    if (!expose()) return;
+    integrate(plate, out, .011);
+    integrate(film, paint, .033);
+    integrate(plate, out, .099);
+    film.hidden = false;
+  }
+  return { play, stop() { film.hidden = true; } };
+};
