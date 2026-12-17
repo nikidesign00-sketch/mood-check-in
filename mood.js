@@ -171,16 +171,22 @@
   const noteLabel = entryPanel.querySelector(".note-current");
 
   function updateInfluences() {
-    const visibleIcons = factorIcons.filter(icon => influences.has(icon.dataset.factor));
-    const otherCount = influences.size - visibleIcons.length;
-    for (const icon of factorIcons) icon.hidden = !influences.has(icon.dataset.factor);
-    count.hidden = !visibleIcons.length || otherCount === 0;
+    const selected = factors.filter(([id]) => influences.has(id));
+    factorIcons.forEach((icon, index) => {
+      const item = selected[index];
+      icon.hidden = !item;
+      if (!item) return;
+      icon.dataset.factor = item[0];
+      icon.querySelector("use").setAttribute("href", "#solar-" + item[0]);
+    });
+    const otherCount = Math.max(0, selected.length - factorIcons.length);
+    count.hidden = otherCount === 0;
     originalCount.hidden = otherCount !== 3;
     activeCount.hidden = otherCount === 3;
-    activeCount.textContent = `${otherCount}+`;
-    influenceText.hidden = visibleIcons.length > 0;
-    influenceText.textContent = influences.size ? `${influences.size} selected` : "Add influences";
-    const names = factors.filter(([id]) => influences.has(id)).map(([, label]) => label);
+    activeCount.textContent = otherCount + "+";
+    influenceText.hidden = selected.length > 0;
+    influenceText.textContent = "Add influences";
+    const names = selected.map(([, label]) => label);
     influenceButton.setAttribute("aria-label", names.length ? `Edit influences: ${names.join(", ")}` : "Add influences");
   }
 
@@ -188,12 +194,15 @@
     noteButton.querySelector("img").hidden = Boolean(note);
     noteButton.querySelector("svg").toggleAttribute("hidden", !note);
     noteButton.setAttribute("aria-label", note ? "Edit note" : "Add note");
-    noteButton.toggleAttribute("data-filled", Boolean(note));
-    noteLabel.hidden = !note;
-    noteLabel.textContent = note;
+    noteLabel.toggleAttribute("data-filled", Boolean(note));
+    // Keep the pen on the final line, including for a long unbroken word.
+    const lastWord = note.slice(note.lastIndexOf(" ") + 1);
+    const tail = characters(lastWord).slice(-8).join("");
+    noteLabel.querySelector(".note-start").textContent = note.slice(0, note.length - tail.length);
+    noteLabel.querySelector(".note-tail").textContent = tail;
     // Leave room for the primary action even with very wide glyphs.
     noteLabel.style.fontSize = "";
-    for (let size = 22; noteLabel.offsetHeight > 76 && size >= 16; size--) {
+    for (let size = 22; noteLabel.offsetHeight > 82 && size >= 16; size--) {
       noteLabel.style.fontSize = size + "px";
     }
   }

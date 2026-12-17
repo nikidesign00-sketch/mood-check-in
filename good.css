@@ -213,7 +213,7 @@ body { overscroll-behavior-x: none; }
   pointer-events: none;
 }
 
-.entry-intro, .entry-influenced, .entry-row { position: absolute; left: 28px; white-space: nowrap; }
+.entry-intro, .entry-influenced, .entry-lines { position: absolute; left: 28px; white-space: nowrap; }
 .entry-intro { top: 28px; --ending-start: 224px; }
 .entry-prefix { clip-path: inset(0 calc(100% - var(--ending-start)) 0 0); }
 .entry-ending {
@@ -232,10 +232,24 @@ body { overscroll-behavior-x: none; }
 }
 .entry-ending .copy-glyph-soft { filter: blur(1.25px); }
 .entry-influenced { top: 68px; }
-.entry-row { display: flex; align-items: center; gap: 8px; height: 44px; }
+/* Keep each phrase intact and line centres on the same 40px rhythm. */
+.entry-lines {
+  --line-step: 40px;
+  --line-width: 334px;
+  top: 101px;
+  width: var(--line-width);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+.entry-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--line-step);
+  gap: 8px;
+}
 .entry-row > span { position: relative; top: 1px; }
-.influence-row { top: 99px; }
-.note-row { top: 139px; }
 .entry-pill {
   position: relative;
   display: flex;
@@ -247,9 +261,16 @@ body { overscroll-behavior-x: none; }
   background: rgb(242 242 242 / 10%);
 }
 .entry-pill::before { content: ""; position: absolute; inset: -6px 0; border-radius: 99px; }
-.influence-pill, .note-pill[data-filled] { width: 110px; }
 .screen:not([data-tabbing]) .entry-pill:focus { outline: none; }
-.influence-pill { gap: 4px; padding-left: 6px; padding-right: 4px; }
+.influence-pill {
+  width: max-content;
+  min-width: 32px;
+  gap: 4px;
+  padding-inline: 6px;
+}
+.influence-pill:has(.influence-count:not([hidden])) { padding-right: 4px; }
+.influence-pill:has(.influence-text:not([hidden])) { width: 110px; }
+.influence-pill:has(.influence-icon:first-child:not([hidden]) + .influence-icon[hidden])::before { inset: -6px; }
 .influence-icon { display: grid; place-items: center; width: 20px; height: 20px; }
 .influence-count {
   position: relative;
@@ -262,18 +283,32 @@ body { overscroll-behavior-x: none; }
 .influence-text { font: 400 14px/1 system-ui, sans-serif; }
 .current-count { display: grid; height: 100%; place-items: center; font: 400 14px/1 system-ui, sans-serif; }
 .note-pill { width: 89px; }
-.note-current {
+.note-current:not([data-filled]), .note-current:not([data-filled]) .note-end { display: contents; }
+.note-start:empty, .note-tail:empty { display: none; }
+.note-current[data-filled] {
   position: absolute;
-  top: 44px;
+  top: var(--line-step);
   left: 0;
-  width: 334px;
+  width: var(--line-width);
   white-space: normal;
   text-wrap: pretty;
   overflow-wrap: anywhere;
-  font: 450 23px/1.18 var(--rounded-font);
+  font: 450 23px/var(--line-step) var(--rounded-font);
   letter-spacing: -.3px;
   user-select: text;
 }
+.note-end { white-space: nowrap; }
+.note-current[data-filled] .note-pill {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  margin-inline-start: 8px;
+  top: -2px;
+  vertical-align: middle;
+}
+.note-current[data-filled] .note-pill::before { inset: -6px; }
+.note-pill .solar-icon { width: 17px; height: 17px; }
 .nav-glyph > * { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .app-bar .glass-button { transition: scale 270ms cubic-bezier(.2,1.35,.35,1); }
