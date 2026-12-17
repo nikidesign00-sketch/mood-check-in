@@ -247,7 +247,9 @@ body { overscroll-behavior-x: none; }
   background: rgb(242 242 242 / 10%);
 }
 .entry-pill::before { content: ""; position: absolute; inset: -6px 0; border-radius: 99px; }
-.influence-pill { width: 110px; gap: 4px; padding-left: 6px; padding-right: 4px; }
+.influence-pill, .note-pill[data-filled] { width: 110px; }
+.screen:not([data-tabbing]) .entry-pill:focus { outline: none; }
+.influence-pill { gap: 4px; padding-left: 6px; padding-right: 4px; }
 .influence-icon { display: grid; place-items: center; width: 20px; height: 20px; }
 .influence-count {
   position: relative;
@@ -262,21 +264,16 @@ body { overscroll-behavior-x: none; }
 .note-pill { width: 89px; }
 .note-current {
   position: absolute;
-  top: 3px;
+  top: 44px;
   left: 0;
   width: 334px;
-  min-height: 44px;
-  padding-bottom: 6px;
-  text-indent: 136px;
-  text-align: left;
   white-space: normal;
   text-wrap: pretty;
   overflow-wrap: anywhere;
-  color: var(--focus-color);
-  font: 500 23px/38px var(--rounded-font);
+  font: 450 23px/1.18 var(--rounded-font);
   letter-spacing: -.3px;
+  user-select: text;
 }
-.note-current:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .nav-glyph > * { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .app-bar .glass-button { transition: scale 270ms cubic-bezier(.2,1.35,.35,1); }
@@ -786,63 +783,73 @@ body { overscroll-behavior-x: none; }
 
 [data-lens].press-face {box-shadow:0 6px 11px -3px rgb(0 0 0 / 22%)!important;}
 
-/* Apply pulls the tint into the selected influences. Dismiss keeps the original wash. */
+/* Apply moves the entire controls plane past the viewer. */
 @media (prefers-reduced-motion: no-preference) {
-  .sheet-layer[data-collect] .entry-wash {
+  .sheet-layer[data-through] {
+    --pass-time: 465ms;
+    --travel: cubic-bezier(.44,.03,.65,.49);
+  }
+  .sheet-layer[data-through] .entry-wash {
     -webkit-mask-image: none;
     mask-image: none;
-    animation: collect-veil 495ms linear both;
+    animation: veil-dissolve var(--pass-time) both;
   }
-  .sheet-layer[data-collect] .entry-wash-light {
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 7px 5px 25px -3px rgb(255 255 255 / .54), inset 0 -26px 130px var(--veil-glow);
-    animation: collect-glint 495ms ease both;
+  .sheet-layer[data-through] .mood-sheet {
+    animation: pass-through var(--pass-time) var(--travel) both;
   }
-  .sheet-layer[data-collect] .sheet-body {
-    transition: opacity 210ms ease-in, transform 310ms cubic-bezier(.6,0,.8,.42);
-    transform: translate(calc(var(--dock-x) * .72), calc(var(--dock-y) * .72)) scale(.44);
+  .sheet-layer[data-through] .sheet-body {
+    transform: none;
+    transition: none;
+    animation: pass-opacity var(--pass-time) linear both;
   }
-  .sheet-layer[data-collect] .factor-choice {
-    transition: opacity 135ms ease, scale 180ms ease;
-    opacity: 0;
-    scale: .76;
+  .sheet-layer[data-through] :is(.sheet-header,.sheet-apply) {
+    transition: none;
+    animation: pass-edge 174ms ease-out both;
   }
-  .sheet-layer[data-collect] .factor-choice:has(:checked) {
-    opacity: 1;
-    scale: 1;
+  /* Compress before blur, then expand along the same axis. This produces a
+     directional streak without rotating the artwork or copying the canvases. */
+  .sheet-layer[data-through] .factor-slot {
+    animation: radial-shutter var(--pass-time) linear both;
+  }
+  .sheet-layer[data-through] .factor-choice {
+    animation: shutter-content var(--pass-time) linear both;
+  }
+  .screen:has(.sheet-layer[data-through]) .check-in-content {
+    transition: transform 450ms cubic-bezier(.21,.76,.25,1), filter 255ms 175ms cubic-bezier(.42,0,.24,1);
+  }
+  .screen:has(.sheet-layer[data-through]) .check-in-content :is(.app-bar, .save-button) {
+    transition: opacity 230ms 180ms ease-out;
   }
 }
-@keyframes collect-glint {
-  from { opacity: 0; }
-  60%, to { opacity: 1; }
+@keyframes pass-through {
+  from { transform: scale(1); }
+  to { transform: scale(2.12); }
 }
-@keyframes collect-veil {
-  0% {
-    transform: translate(0,0) rotate(0deg) scale(1);
-    border-radius: 0;
-    opacity: 1;
-    animation-timing-function: ease-in;
-  }
-  22% {
-    transform: translate(1%, 4%) rotate(4deg) scale(1.02, .94);
-    border-radius: 34% 10% 27% 18% / 12% 18% 24% 26%;
-    animation-timing-function: cubic-bezier(.36,.17,.7,.62);
-  }
-  58% {
-    transform: translate(calc(var(--dock-x) * .65), calc(var(--dock-y) * .7)) rotate(-10deg) scale(.74,.37);
-    border-radius: 54% 46% 65% 35% / 36% 58% 42% 64%;
-    opacity: .84;
-    animation-timing-function: cubic-bezier(.3,.4,.65,.95);
-  }
-  92% {
-    transform: translate(var(--dock-x),var(--dock-y)) rotate(0deg) scale(.28,.044);
-    border-radius: 50%;
-    opacity: .62;
-  }
-  100% {
-    transform: translate(var(--dock-x),var(--dock-y)) rotate(0deg) scale(.22,.025);
-    border-radius: 50%;
-    opacity: 0;
-  }
+@keyframes veil-dissolve {
+  0% { opacity: 1; transform: scale(1); }
+  24% { opacity: .93; }
+  85%,100% { opacity: 0; transform: scale(1.62); }
+}
+@keyframes pass-opacity {
+  0%,12% { opacity: 1; }
+  34% { opacity: .9; }
+  53% { opacity: .62; }
+  74% { opacity: .2; }
+  96%,100% { opacity: 0; }
+}
+@keyframes pass-edge {
+  from { opacity: 1; filter: blur(0); }
+  to { opacity: 0; filter: blur(6px); }
+}
+@keyframes radial-shutter {
+  0%,12% { transform: rotate(var(--ray)) scaleX(1); filter: blur(0); }
+  35% { transform: rotate(var(--ray)) scaleX(1.55); filter: blur(.75px); }
+  60% { transform: rotate(var(--ray)) scaleX(2.6); filter: blur(2px); }
+  100% { transform: rotate(var(--ray)) scaleX(3.6); filter: blur(5px); }
+}
+@keyframes shutter-content {
+  0%,12% { transform: scaleX(1) rotate(calc(-1 * var(--ray))); }
+  35% { transform: scaleX(.65) rotate(calc(-1 * var(--ray))); }
+  60% { transform: scaleX(.4) rotate(calc(-1 * var(--ray))); }
+  100% { transform: scaleX(.29) rotate(calc(-1 * var(--ray))); }
 }

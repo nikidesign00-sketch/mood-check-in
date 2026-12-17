@@ -185,17 +185,16 @@
   }
 
   function updateNote() {
-    noteButton.hidden = Boolean(note);
+    noteButton.querySelector("img").hidden = Boolean(note);
+    noteButton.querySelector("svg").toggleAttribute("hidden", !note);
+    noteButton.setAttribute("aria-label", note ? "Edit note" : "Add note");
+    noteButton.toggleAttribute("data-filled", Boolean(note));
     noteLabel.hidden = !note;
     noteLabel.textContent = note;
-    noteLabel.setAttribute("aria-label", "Edit note: " + note);
-    returnFocus = note ? noteLabel : noteButton;
-    // Keep even a wide, unbroken note clear of the primary action.
-    if (note) {
-      noteLabel.style.fontSize = "";
-      for (let size = 22; noteLabel.offsetHeight > 120 && size >= 16; size--) {
-        noteLabel.style.fontSize = size + "px";
-      }
+    // Leave room for the primary action even with very wide glyphs.
+    noteLabel.style.fontSize = "";
+    for (let size = 22; noteLabel.offsetHeight > 76 && size >= 16; size--) {
+      noteLabel.style.fontSize = size + "px";
     }
   }
 
@@ -253,7 +252,10 @@
     const caption = document.createElement("span");
     caption.textContent = name;
     label.append(control, mark, caption);
-    factorOptions.append(label);
+    const slot = document.createElement("div");
+    slot.className = "factor-slot";
+    slot.append(label);
+    factorOptions.append(slot);
   }
   window.moodGlass.registerFactors(factorOptions);
 
@@ -269,6 +271,9 @@
       return { option, x, y };
     });
     for (const { option, x, y } of positions) {
+      // The shutter direction follows the ray from the centre of the grid.
+      const angle = Math.atan2(y * grid.height, x * grid.width);
+      option.style.setProperty("--ray", angle + "rad");
       option.style.setProperty("--factor-entry-x", `${x * travelX}px`);
       option.style.setProperty("--factor-entry-y", `${y * travelY + 9}px`);
       option.style.setProperty("--factor-entry-delay", `${Math.round(Math.hypot(x, y) * 64 + x * 9)}ms`);
@@ -276,10 +281,8 @@
   }
 
   const veil = layer.querySelector(".entry-wash");
-  let landing;
   function openSheet(name, trigger) {
-    layer.removeAttribute("data-collect");
-    landing?.cancel();
+    layer.removeAttribute("data-through");
     window.moodGlass.reset();
     window.moodEmotions?.stop();
     returnFocus = trigger;
@@ -312,7 +315,7 @@
     }
   }
 
-  function closeSheet(collect = false) {
+  function closeSheet(through = false) {
     if (layer.hidden || layer.inert) return;
     clearTimeout(applyTimer);
     applyTimer = undefined;
@@ -322,25 +325,18 @@
     screen.removeAttribute("data-entry-open");
     screen.removeAttribute("data-entry-content");
     const retire = () => {
-      if (layer.inert) layer.hidden = true;
+      if (layer.inert) {
+        layer.hidden = true;
+        layer.removeAttribute("data-through");
+      }
     };
-    if (collect && !reduceMotion.matches) {
-      // Gather the veil around the actual entry control, even on a scaled phone.
-      const panel = entryPanel;
-      const row = influenceButton.offsetParent;
-      const x = panel.offsetLeft + row.offsetLeft + influenceButton.offsetLeft + influenceButton.offsetWidth / 2;
-      const y = panel.offsetTop + row.offsetTop + influenceButton.offsetTop + influenceButton.offsetHeight / 2;
-      layer.style.setProperty("--dock-x", x - screen.offsetWidth / 2 + "px");
-      layer.style.setProperty("--dock-y", y - screen.offsetHeight / 2 + "px");
+    if (through && !reduceMotion.matches) {
+      // Keep the entire veil visible while the focal plane passes through the grid.
       wash.reset();
-      layer.setAttribute("data-collect", "");
-      const fold = veil.getAnimations().find(a => a.animationName === "collect-veil");
-      if (fold) fold.onfinish = fold.oncancel = retire;
+      layer.setAttribute("data-through", "");
+      const fade = veil.getAnimations().find(a => a.animationName === "veil-dissolve");
+      if (fade) fade.onfinish = fade.oncancel = retire;
       else retire();
-      landing = influenceButton.animate([
-        { scale: "1" }, { scale: "1.14 .85", offset: .31 },
-        { scale: ".97 1.08", offset: .62 }, { scale: "1" }
-      ], { delay: 368, duration: 325, easing: "ease-in-out" });
     } else {
       wash.close(retire);
     }
@@ -428,7 +424,7 @@
     apply.setAttribute("data-confirming", "");
     apply.setAttribute("aria-disabled", "true");
     window.moodGlass.pulseApply();
-    applyTimer = setTimeout(finish, 200);
+    applyTimer = setTimeout(finish, form === panels.influences ? 125 : 200);
   }
   for (const panel of Object.values(panels)) panel.addEventListener("submit", confirmSheet);
   apply.addEventListener("pointerdown", event => {
