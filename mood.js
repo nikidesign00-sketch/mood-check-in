@@ -168,8 +168,7 @@
   const activeCount = count.querySelector(".current-count");
   const influenceText = influenceButton.querySelector(".influence-text");
   const noteButton = entryPanel.querySelector(".note-pill");
-  const noteImage = noteButton.querySelector("img");
-  const noteLabel = noteButton.querySelector(".note-current");
+  const noteLabel = entryPanel.querySelector(".note-current");
 
   function updateInfluences() {
     const visibleIcons = factorIcons.filter(icon => influences.has(icon.dataset.factor));
@@ -186,9 +185,18 @@
   }
 
   function updateNote() {
-    noteImage.hidden = Boolean(note);
+    noteButton.hidden = Boolean(note);
     noteLabel.hidden = !note;
-    noteButton.setAttribute("aria-label", note ? "Edit note" : "Add note");
+    noteLabel.textContent = note;
+    noteLabel.setAttribute("aria-label", "Edit note: " + note);
+    returnFocus = note ? noteLabel : noteButton;
+    // Keep even a wide, unbroken note clear of the primary action.
+    if (note) {
+      noteLabel.style.fontSize = "";
+      for (let size = 22; noteLabel.offsetHeight > 120 && size >= 16; size--) {
+        noteLabel.style.fontSize = size + "px";
+      }
+    }
   }
 
   const layer = screen.querySelector(".sheet-layer");
@@ -267,7 +275,11 @@
     }
   }
 
+  const veil = layer.querySelector(".entry-wash");
+  let landing;
   function openSheet(name, trigger) {
+    layer.removeAttribute("data-collect");
+    landing?.cancel();
     window.moodGlass.reset();
     window.moodEmotions?.stop();
     returnFocus = trigger;
@@ -300,7 +312,7 @@
     }
   }
 
-  function closeSheet() {
+  function closeSheet(collect = false) {
     if (layer.hidden || layer.inert) return;
     clearTimeout(applyTimer);
     applyTimer = undefined;
@@ -312,19 +324,74 @@
     const retire = () => {
       if (layer.inert) layer.hidden = true;
     };
-    wash.close(retire);
+    if (collect && !reduceMotion.matches) {
+      // Gather the veil around the actual entry control, even on a scaled phone.
+      const panel = entryPanel;
+      const row = influenceButton.offsetParent;
+      const x = panel.offsetLeft + row.offsetLeft + influenceButton.offsetLeft + influenceButton.offsetWidth / 2;
+      const y = panel.offsetTop + row.offsetTop + influenceButton.offsetTop + influenceButton.offsetHeight / 2;
+      layer.style.setProperty("--dock-x", x - screen.offsetWidth / 2 + "px");
+      layer.style.setProperty("--dock-y", y - screen.offsetHeight / 2 + "px");
+      wash.reset();
+      layer.setAttribute("data-collect", "");
+      const fold = veil.getAnimations().find(a => a.animationName === "collect-veil");
+      if (fold) fold.onfinish = fold.oncancel = retire;
+      else retire();
+      landing = influenceButton.animate([
+        { scale: "1" }, { scale: "1.14 .85", offset: .31 },
+        { scale: ".97 1.08", offset: .62 }, { scale: "1" }
+      ], { delay: 368, duration: 325, easing: "ease-in-out" });
+    } else {
+      wash.close(retire);
+    }
     moodPanel.inert = false;
     entryPanel.inert = false;
     const target = returnFocus?.getClientRects().length ? returnFocus : figure;
     target.focus({ preventScroll: true });
   }
 
-  // Keep the first line centred even in browsers that lack field-sizing.
-  function fitNote() {
-    noteField.style.height = "auto";
-    noteField.style.height = noteField.scrollHeight + "px";
+  const noteLimit = 30;
+  const counter = document.querySelector("#note-count");
+  const segmenter = typeof Intl.Segmenter === "function" && new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  function characters(value) {
+    return segmenter ? Array.from(segmenter.segment(value), part => part.segment) : Array.from(value);
   }
-  noteField.addEventListener("input", fitNote);
+  function fitNote() {
+    const count = characters(noteField.value).length;
+    counter.textContent = count + " / " + noteLimit;
+    noteField.style.height = "auto";
+    noteField.style.height = Math.ceil(noteField.scrollHeight + 1) + "px";
+    noteField.scrollTop = 0;
+  }
+  // Limit a paste or an insertion without overwriting existing text after the caret.
+  noteField.addEventListener("beforeinput", event => {
+    if (event.isComposing || !event.inputType?.startsWith("insert")) return;
+    if (event.inputType === "insertLineBreak") {
+      event.preventDefault();
+      panels.note.requestSubmit();
+      return;
+    }
+    const start = noteField.selectionStart, end = noteField.selectionEnd;
+    const value = noteField.value;
+    const space = noteLimit - characters(value.slice(0, start) + value.slice(end)).length;
+    const added = event.data ?? event.dataTransfer?.getData("text/plain");
+    if (added == null) return;
+    const clean = characters(added.replace(/[\r\n\t]+/g, " ")).slice(0, Math.max(space, 0)).join("");
+    if (clean !== added) {
+      event.preventDefault();
+      if (clean) noteField.setRangeText(clean, start, end, "end");
+      fitNote();
+    }
+  });
+  function normalizeNote(event) {
+    if (!event.isComposing) {
+      const value = characters(noteField.value.replace(/[\r\n\t]+/g, " ")).slice(0, noteLimit).join("");
+      if (value !== noteField.value) noteField.value = value;
+    }
+    fitNote();
+  }
+  noteField.addEventListener("input", normalizeNote);
+  noteField.addEventListener("compositionend", normalizeNote);
 
   // The keyboard may cover the lower part of the layout viewport on phones.
   // Align the action and the caret with the visible part while editing.
@@ -355,7 +422,7 @@
         influences = selection;
         updateInfluences();
       }
-      closeSheet();
+      closeSheet(form === panels.influences);
     };
     if (reduceMotion.matches) return finish();
     apply.setAttribute("data-confirming", "");
@@ -383,6 +450,22 @@
       case "influences": openSheet("influences", trigger); break;
     }
   });
+
+  // UniSafe calendar-prev and point-menu. Keep the glass drag pose on the SVG
+  // and animate its paths separately, once per pointer entry.
+  for (const control of screen.querySelectorAll(".app-bar [data-glass]")) {
+    const parts = control.querySelectorAll(".nav-glyph > *");
+    const back = control.dataset.glass === "back";
+    const poses = back
+      ? [[.18, "translateX(.65px) scaleX(.84)"], [.52, "translateX(-2.2px) scaleX(1.04)"]]
+      : [[.42, "translateY(-2.6px) scale(1.09)"], [.75, "translateY(.25px)"]];
+    const frames = [[0, "none"], ...poses, [1, "none"]].map(([offset, transform]) =>
+      ({ offset, transform, easing: "cubic-bezier(.38,0,.22,1)" }));
+    control.addEventListener("pointerenter", event => {
+      if (reduceMotion.matches || event.pointerType === "touch" || parts[0].getAnimations().length) return;
+      parts.forEach((part, i) => part.animate(frames, { duration: back ? 380 : 342, delay: i * 62 }));
+    });
+  }
 
   const glassDeformation = .55;
   for (const control of screen.querySelectorAll("[data-glass]")) {
