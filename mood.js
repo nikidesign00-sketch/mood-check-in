@@ -169,6 +169,7 @@
   const influenceText = influenceButton.querySelector(".influence-text");
   const noteButton = entryPanel.querySelector(".note-pill");
   const noteLabel = entryPanel.querySelector(".note-current");
+  const noteRow = noteLabel.closest(".note-row");
 
   function updateInfluences() {
     const selected = factors.filter(([id]) => influences.has(id));
@@ -202,7 +203,7 @@
     noteLabel.querySelector(".note-tail").textContent = tail;
     // Leave room for the primary action even with very wide glyphs.
     noteLabel.style.fontSize = "";
-    for (let size = 22; noteLabel.offsetHeight > 82 && size >= 16; size--) {
+    for (let size = 22; note && noteRow.offsetHeight > 122 && size >= 16; size--) {
       noteLabel.style.fontSize = size + "px";
     }
   }

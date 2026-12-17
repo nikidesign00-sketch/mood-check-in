@@ -285,15 +285,23 @@ body { overscroll-behavior-x: none; }
 .note-pill { width: 89px; }
 .note-current:not([data-filled]), .note-current:not([data-filled]) .note-end { display: contents; }
 .note-start:empty, .note-tail:empty { display: none; }
-.note-current[data-filled] {
-  position: absolute;
-  top: var(--line-step);
-  left: 0;
-  width: var(--line-width);
+.note-row:has(.note-current[data-filled]) {
+  display: block;
+  flex-basis: 100%;
+  height: auto;
   white-space: normal;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
   font: 450 23px/var(--line-step) var(--rounded-font);
+  overflow-wrap: anywhere;
+}
+.note-row:has(.note-current[data-filled]) .mind-phrase {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 3px;
+  top: -1px;
+}
+.note-current[data-filled] {
+  display: inline;
+  font: inherit;
   letter-spacing: -.3px;
   user-select: text;
 }
